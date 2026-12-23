@@ -95,6 +95,8 @@ def cis_run_audit(control_id: str) -> dict[str, Any]:
         control_id: Exact CIS control ID to audit (e.g., '1.1.1.1').
     """
     rt = get_runtime()
+    if not rt.store.is_ready():
+        return {"status": "error", "message": f"KB missing at {rt.store.db_path}"}
     ctrl = rt.store.get_control(control_id)
     if not ctrl:
         return {"status": "not_found", "message": f"Control '{control_id}' not found."}
@@ -191,6 +193,8 @@ def cis_run_section_audit(
         limit: Max controls to audit in one batch (default 25).
     """
     rt = get_runtime()
+    if not rt.store.is_ready():
+        return {"status": "error", "message": f"KB missing at {rt.store.db_path}"}
     use_profile = profile or rt.settings.cis.profile
     controls = rt.store.get_section_controls(
         section,
@@ -223,6 +227,8 @@ def cis_plan_remediation(control_id: str) -> dict[str, Any]:
         control_id: Exact CIS control ID to plan remediation for.
     """
     rt = get_runtime()
+    if not rt.store.is_ready():
+        return {"status": "error", "message": f"KB missing at {rt.store.db_path}"}
     ctrl = rt.store.get_control(control_id)
     if not ctrl:
         return {"status": "not_found", "message": f"Control '{control_id}' not found."}
@@ -262,6 +268,8 @@ def cis_apply_remediation(control_id: str, step_index: int = 1) -> dict[str, Any
         step_index: 1-based index of the remediation script block to run (default 1).
     """
     rt = get_runtime()
+    if not rt.store.is_ready():
+        return {"status": "error", "message": f"KB missing at {rt.store.db_path}"}
     ctrl = rt.store.get_control(control_id)
     if not ctrl:
         return {"status": "not_found", "message": f"Control '{control_id}' not found."}

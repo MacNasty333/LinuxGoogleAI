@@ -1,6 +1,6 @@
 # LinuxGoogleAI — CIS Ubuntu Hardening Agent
 
-[![CI](https://github.com/MacNasty333/cis-ubuntu-ai-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/MacNasty333/cis-ubuntu-ai-agent/actions/workflows/ci.yml)
+[![CI](https://github.com/MacNasty333/LinuxGoogleAI/actions/workflows/ci.yml/badge.svg)](https://github.com/MacNasty333/LinuxGoogleAI/actions/workflows/ci.yml)
 
 **LinuxGoogleAI** (`cis-agent`) is a local, offline Linux security and hardening tool built on **Google ADK (`google-adk`)** and grounded in **CIS Ubuntu Linux 26.04 LTS Benchmark v1.0.0**.
 
@@ -102,8 +102,8 @@ flowchart LR
 
 ### 1. Clone and set up the environment
 ```bash
-git clone https://github.com/MacNasty333/cis-ubuntu-ai-agent.git
-cd cis-ubuntu-ai-agent
+git clone https://github.com/MacNasty333/LinuxGoogleAI.git
+cd LinuxGoogleAI
 bash scripts/setup_ubuntu.sh
 source ~/.local/share/linuxgoogleai-venv/bin/activate
 ```
