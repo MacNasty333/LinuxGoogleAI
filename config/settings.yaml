@@ -1,0 +1,49 @@
+# LinuxGoogleAI configuration — tuned for local CPU-only inference
+# Example hardware: 6C/12T CPU, 16 GiB RAM (single-channel DDR4)
+# OS: Ubuntu 26.04.1 LTS (local terminal, no SSH, fully offline)
+
+llm:
+  provider: ollama
+  ollama_api_base: "http://localhost:11434"
+  # IMPORTANT: Always use the 'ollama_chat/' prefix with ADK + LiteLLM
+  # to avoid infinite tool-call loops and dropped conversation context.
+  model: "ollama_chat/qwen3:4b"
+  fallback_model: "ollama_chat/qwen3:4b"
+  # Disable verbose chain-of-thought for faster, leaner tool calls on CPU
+  think: false
+  temperature: 0.1
+  num_ctx: 8192
+  num_thread: 6
+  request_timeout_s: 180
+
+cis:
+  benchmark_name: "CIS Ubuntu Linux 26.04 LTS Benchmark v1.0.0"
+  db_path: "data/cis_ubuntu_26_04.db"
+  index_path: "data/cis_index.json"
+  profile: "L1-Workstation"
+  firewall: "auto"       # auto | ufw | nftables
+  ssh_in_use: false      # Local terminal only (no SSH)
+
+safety:
+  mode: "audit"          # audit (read-only default) | plan | remediate
+  state_dir: "/var/lib/cis-agent"
+  local_state_dir: "data/state"   # Used when running unprivileged or on Windows
+  command_timeout_s: 30
+  max_output_chars: 3000
+  require_double_confirm_categories:
+    - firewall_or_ssh
+    - privilege_or_pam
+
+context:
+  warn_threshold_pct: 75
+  max_history_turns_before_hint: 12
+
+paths:
+  skills_dir: "skills"
+  plugins_dir: "plugins/tools"
+  mcp_config: "config/mcp_servers.json"
+
+cli:
+  show_tool_args: true
+  show_tool_timings: true
+  theme: "antigravity_dark"

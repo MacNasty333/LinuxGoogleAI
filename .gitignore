@@ -1,0 +1,39 @@
+# Virtualenvs, caches, and build artifacts
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local runtime state (audit logs, host backups, generated reports)
+data/state/
+data/reports/
+data/logs/
+data/backups/
+*.tmp
+*.bak
+
+# Restricted / copyrighted CIS benchmark inputs & derived databases
+# Users generate these locally from their own licensed CIS PDF via scripts/ingest_cis_pdf.py
+data/*.pdf
+data/*.db
+data/*.db-*
+data/*.sqlite
+data/*.sqlite3
+data/cis_index.json
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
