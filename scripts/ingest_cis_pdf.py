@@ -144,6 +144,55 @@ def _looks_like_cmd_continuation(prev: str, nxt: str) -> bool:
     return False
 
 
+_BASH_CODE_START_RE = re.compile(
+    r"^(?:for|while|until|if|elif|else|fi|done|do|case|esac|then|local|export|readonly|"
+    r"declare|typeset|unset|return|exit|continue|break|shift|printf|echo|grep|egrep|fgrep|"
+    r"awk|sed|cut|tr|sort|uniq|find|stat|chmod|chown|ls|cat|read|test|\[|\[\[|\{|\}|#|"
+    r"[A-Za-z_][A-Za-z0-9_]*\+?=\"|\s*$)"
+)
+
+
+def _repair_pdf_wrapped_shebang(lines: list[str]) -> list[str]:
+    """Repair PDF-wrapped here-strings, case '|' lines, and inline comment wraps inside bash blocks."""
+    out: list[str] = []
+    idx = 0
+    while idx < len(lines):
+        cur = lines[idx]
+        stripped = cur.strip()
+        # Join trailing '<<<' (e.g. 2.3.2.1) or trailing '|' inside a case pattern (e.g. 6.1.3.1)
+        if stripped.endswith(("<<<", "|")) and not stripped.startswith("#") and idx + 1 < len(lines):
+            nxt = lines[idx + 1].strip()
+            if nxt and not nxt.startswith("#"):
+                out.append(f"{cur.rstrip()} {nxt}")
+                idx += 2
+                continue
+        # Re-comment wrapped continuation of a real inline '  # comment text' (e.g. 7.2.11)
+        m_cmt = re.search(r"\s+#\s+(.+)$", cur)
+        if m_cmt and not stripped.startswith("#") and idx + 1 < len(lines):
+            comment_part = m_cmt.group(1).strip()
+            if (
+                comment_part
+                and not any(tok in comment_part for tok in ("}", "\\", '"', "'"))
+                and not comment_part.endswith((".", "!", "?", ";", ":", ")"))
+            ):
+                nxt = lines[idx + 1].strip()
+                if (
+                    nxt
+                    and not nxt.startswith(('"', "'"))
+                    and not _BASH_CODE_START_RE.match(nxt)
+                    and "=" not in nxt.split()[0]
+                    and "$(" not in nxt
+                    and not nxt.endswith((";", "\\", "{", "}", "then", "do", "done", "fi"))
+                ):
+                    out.append(cur)
+                    out.append(f"# {nxt}")
+                    idx += 2
+                    continue
+        out.append(cur)
+        idx += 1
+    return out
+
+
 def extract_bash_blocks(text: str) -> list[str]:
     """Extract bash scripts (#!/... blocks or contiguous '# cmd' lines) from text."""
     lines = text.splitlines()
@@ -155,15 +204,24 @@ def extract_bash_blocks(text: str) -> list[str]:
             buf = [line.rstrip()]
             brace_depth = 0
             saw_brace = False
+            loop_depth = 0
             i += 1
             while i < len(lines):
                 nxt = lines[i]
                 stripped = nxt.strip()
-                brace_depth += stripped.count("{") - stripped.count("}")
-                if "{" in stripped:
+                # Track standalone outer block braces only (ignore ${var} parameter expansions)
+                if stripped == "{":
                     saw_brace = True
-                # End of script heuristics when outside braces
-                if brace_depth <= 0 and (
+                    brace_depth += 1
+                elif stripped == "}" and saw_brace:
+                    brace_depth -= 1
+                elif re.match(r"^(?:for|while|until)\b", stripped):
+                    loop_depth += 1
+                elif re.match(r"^done\b", stripped) and loop_depth > 0:
+                    loop_depth -= 1
+
+                # End of script heuristics when outside braces and loops
+                if brace_depth <= 0 and loop_depth <= 0 and (
                     re.match(
                         r"^(If |Then |Verify |Note:|Run the following|Ensure |Example |The above|Output |Nothing should|\d+\.\s+[A-Z])",
                         stripped,
@@ -182,11 +240,11 @@ def extract_bash_blocks(text: str) -> list[str]:
                         continue
                     break
                 buf.append(nxt.rstrip())
-                if saw_brace and brace_depth == 0 and stripped.endswith("}"):
+                if saw_brace and brace_depth == 0 and stripped == "}":
                     i += 1
                     break
                 i += 1
-            script = "\n".join(buf).strip()
+            script = "\n".join(_repair_pdf_wrapped_shebang(buf)).strip()
             if len(script) > 10:
                 blocks.append(script)
             continue
@@ -196,6 +254,31 @@ def extract_bash_blocks(text: str) -> list[str]:
             cmd = m.group(1).strip()
             # Filter out descriptive comments that aren't commands
             if cmd and not cmd.startswith(("Note", "Example", "If ", "This ", "Set ")):
+                # Multi-line shell loop starting at '# for ...' / '# while ...' / '# until ...'
+                if re.match(r"^(?:for|while|until)\b", cmd) and not re.search(r"\bdone\s*$", cmd):
+                    loop_buf = [cmd]
+                    loop_depth = 1
+                    while i + 1 < len(lines) and loop_depth > 0:
+                        nxt_raw = lines[i + 1]
+                        nxt = nxt_raw.strip()
+                        if not nxt or SHEBANG_RE.match(nxt_raw) or CMD_PROMPT_RE.match(nxt_raw):
+                            break
+                        if PROSE_STOP_RE.match(nxt):
+                            break
+                        i += 1
+                        # Join PDF-wrapped 'for x in a b\nc d; do' header line cleanly
+                        if re.match(r"^(?:for|while|until)\b", loop_buf[-1]) and not re.search(r"\bdo\b", loop_buf[-1]):
+                            loop_buf[-1] = f"{loop_buf[-1]} {nxt}"
+                            continue
+                        if re.match(r"^(?:for|while|until)\b", nxt):
+                            loop_depth += 1
+                        if re.match(r"^done\b", nxt):
+                            loop_depth -= 1
+                        loop_buf.append(nxt)
+                    blocks.append("\n".join(loop_buf))
+                    i += 1
+                    continue
+
                 cur = cmd
                 while i + 1 < len(lines):
                     nxt_raw = lines[i + 1]

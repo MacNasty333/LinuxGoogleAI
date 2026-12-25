@@ -140,7 +140,7 @@ def run_backup_workflow(
                 "Phase 2",
                 "Backup directories (staging/archive)",
                 "PASS" if dirs_ok else "FAIL",
-                f"{backups_dir} {'exists' if dirs_ok else 'missing (run with --backup-run)'}",
+                f"{backups_dir} {'exists' if dirs_ok else 'missing (run with --run)'}",
             )
         )
         ws_files = _list_files_rel(work_src)
@@ -177,7 +177,7 @@ def run_backup_workflow(
                 "Phase 6-7",
                 "Delete/restore simulation",
                 "SKIPPED",
-                "Dry-run mode (pass --backup-run --demo-restore to test on workspace copy)",
+                "Dry-run mode (pass --run --demo-restore to test on workspace copy)",
             )
         )
     else:
